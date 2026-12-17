@@ -9,6 +9,7 @@ const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const pkgLock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8'));
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const exists = (rel) => fs.existsSync(path.join(ROOT, rel));
 
@@ -23,9 +24,11 @@ const sourceFiles = walk('src');
 const jsFiles = sourceFiles.filter((f) => f.endsWith('.js'));
 const htmlFiles = sourceFiles.filter((f) => f.endsWith('.html'));
 
-test('Manifest V3, Version stimmt mit package.json überein', () => {
+test('Manifest V3, Version stimmt mit package.json und package-lock.json überein', () => {
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.version, pkg.version);
+  assert.equal(pkgLock.version, manifest.version);
+  assert.equal(pkgLock.packages[''].version, manifest.version);
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
   assert.ok(manifest.name && manifest.description);
   assert.ok(manifest.description.length <= 132, 'Chrome Web Store: Beschreibung höchstens 132 Zeichen');

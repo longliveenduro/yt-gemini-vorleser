@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 /*
  * Hängt das gebaute ZIP (dist/yt-gemini-vorleser-<version>.zip) und eine Prüfsummen-Datei an ein GitHub-Release.
- * Wird vom Workflow .github/workflows/release.yml nach „npm test“ und „npm run build“ aufgerufen.
- * Die Version stammt aus dem Tag (1.2.3 oder v1.2.3); weicht manifest.json ab, gibt es nur eine Warnung.
+ * Wird vom Workflow .github/workflows/release.yml nach „npm test“, „npm run build“ und ggf. dem Versions-Commit
+ * über scripts/sync-version.js aufgerufen.
+ * Die Version stammt aus dem Tag (1.2.3 oder v1.2.3); weicht manifest.json ab (z. B. bei älteren Tags), gibt es
+ * nur eine Warnung.
  *
  *  - Gibt es zum Tag noch kein Release, wird ein ENTWURF mit automatischen Release-Notes angelegt.
  *    Du prüfst ihn und klickst auf „Publish release“. Dieser Weg funktioniert auch mit „immutable releases“,
@@ -33,7 +35,7 @@ const INTRO = [
 
 const IMMUTABLE_HINT = [
   'Dieses Release ist unveränderlich („immutable releases“): Nach dem Veröffentlichen lassen sich keine Dateien mehr anhängen oder ersetzen.',
-  'So geht es künftig: Version erhöhen und committen, dann den Tag pushen (git tag vX.Y.Z && git push origin vX.Y.Z).',
+  'So geht es künftig: Entweder Actions → Release → Run workflow nutzen oder vorab Version erhöhen und committen, dann den Tag pushen (git tag vX.Y.Z && git push origin vX.Y.Z).',
   'Der Workflow legt daraufhin einen Entwurf mit dem ZIP an. Erst diesen Entwurf veröffentlichen.',
   'Für dieses Release hilft nur eine neue Version.',
 ].join('\n');

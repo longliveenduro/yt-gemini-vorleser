@@ -231,6 +231,7 @@ src/
   options/               Optionsseite
 test/                    Tests mit node:test und jsdom (ca. 300 Tests)
 scripts/build.js         ZIP-Build ohne Abhängigkeiten
+scripts/sync-version.js  Synchronisiert manifest.json, package.json und package-lock.json beim Release
 scripts/release.js       Hängt ZIP und Prüfsummen an ein GitHub-Release (nur node:-Module)
 scripts/generate-icons.py  Optional: Icons neu erzeugen (Pillow)
 .github/workflows/ci.yml       Tests auf Ubuntu 24.04/26.04, ZIP als Workflow-Artefakt
@@ -250,8 +251,8 @@ Alle `src/lib/*.js` sind klassische Skripte im UMD-Stil: Sie laufen in der Erwei
 - **Gesamtablauf:** Ask öffnen → Prompt in der gewählten Sprache → vorlesen; Sprachwechsel; Rückfälle zwischen Prompt und YouTube-Vorschlag; Panel schon offen; wiederholter Lauf; eigener Prompt mit Platzhaltern; **Geofencing mit VPN-Hinweis auf die USA**; Standort US ohne VPN-Rat; nicht angemeldet; fehlender Key; Zeitlimit; Kürzen; Abbruch.
 - **Service Worker:** Klick-Routing, Nachinjektion, Offscreen-Dokument genau einmal, Statusweitergabe.
 - **Button auf der Seite:** Position hinter „Ask“/„Teilen“ (auch mit YouTubes Wrapper-Elementen), Selbstreparatur nach Neuaufbau der Leiste, SPA-Navigation, Zustandswechsel „Vorlesen“/„Stopp“, Aufräumen verwaister Instanzen.
-- **Release-Skript** gegen eine simulierte GitHub-API (neuer Entwurf, vorhandener Entwurf, nachträgliches Anhängen, Übersprungenes, unveränderliche Releases, parallele Läufe, seitenweises Lesen der Release-Liste, Fehlermeldungen ohne Token) und **statische Prüfungen des Release-Workflows** (Auslöser, Tag-Filter mit und ohne „v“, minimale Rechte, nur offizielle Actions, Reihenfolge Tests → Build → Anhängen, keine Skript-Einschleusung über den Tag), dazu die Version aus dem Tag, die Abweichung von `manifest.json` (nur Warnung) und das Setzen der Version im ZIP.
-- **Optionsseite** und **Offscreen-Skript** (echte HTML-Dateien in jsdom: Laden, Speichern, Stimmen laden, Test, Wiedergabe), **Content-Script** mit der Lade-Reihenfolge aus dem Manifest, **Statuskarte**, **Manifest und Struktur** (Dateien vorhanden, minimale Berechtigungen, kein `eval`/`innerHTML`, Key wird nicht geloggt), **ZIP-Build**.
+- **Release-Skript** gegen eine simulierte GitHub-API (neuer Entwurf, vorhandener Entwurf, nachträgliches Anhängen, Übersprungenes, unveränderliche Releases, parallele Läufe, seitenweises Lesen der Release-Liste, Fehlermeldungen ohne Token), **Versionsabgleich (`sync-version.js`)** gegen ein echtes lokales Bare-Git-Repository (Tag auf `main`, annotierte Tags, `workflow_dispatch`, Queue-Folgeläufe, alte Tags, abgelehnte Pushes/Tags) und **statische Prüfungen des Release-Workflows** (Auslöser, Tag-Filter mit und ohne „v“, minimale Rechte, nur offizielle Actions, Reihenfolge Versionsabgleich → Tests → Build → Commit/Tag → Anhängen, keine Skript-Einschleusung über den Tag), dazu die Version aus dem Tag, die Abweichung von `manifest.json` (nur Warnung) und das Setzen der Version im ZIP.
+- **Optionsseite** und **Offscreen-Skript** (echte HTML-Dateien in jsdom: Laden, Speichern, Stimmen laden, Test, Wiedergabe), **Content-Script** mit der Lade-Reihenfolge aus dem Manifest, **Statuskarte**, **Manifest und Struktur** (Dateien vorhanden, identische Version in `manifest.json`, `package.json` und `package-lock.json`, minimale Berechtigungen, kein `eval`/`innerHTML`, Key wird nicht geloggt), **ZIP-Build**.
 
 Die Attrappe in `test/helpers/fake-youtube.js` ist ein Modell. Die echte Oberfläche von „Ask“ ist nicht dokumentiert und ändert sich.
 
@@ -261,38 +262,28 @@ Die Attrappe in `test/helpers/fake-youtube.js` ist ein Modell. Die echte Oberfl�
 
 ### Release veröffentlichen
 
-GitHub hängt an jedes Release automatisch nur die Quellcode-Archive. Das gebaute ZIP kommt über `.github/workflows/release.yml` dazu. Der Workflow startet bei einem gepushten Versions-Tag (`X.Y.Z` oder `vX.Y.Z`), beim Veröffentlichen eines Releases und manuell. Er führt `npm test` aus, baut das ZIP und hängt `yt-gemini-vorleser-<version>.zip` sowie `SHA256SUMS.txt` ans Release.
+GitHub hängt an jedes Release automatisch nur die Quellcode-Archive. Das gebaute ZIP und der automatische Versionsabgleich laufen über `.github/workflows/release.yml` (mit `scripts/sync-version.js` und `scripts/release.js`). Der Workflow startet bei einem gepushten Versions-Tag (`X.Y.Z` oder `vX.Y.Z`), beim Veröffentlichen eines Releases und manuell. Er aktualisiert `manifest.json`, `package.json` und `package-lock.json` auf die Tag-Version, führt `npm test` aus, baut das ZIP, committet die Versionsänderung auf `main` (inkl. Tag-Erstellung bzw. -Verschiebung) und hängt `yt-gemini-vorleser-<version>.zip` sowie `SHA256SUMS.txt` ans Release.
 
-**Die Version des ZIPs kommt aus dem Tag** (ohne `v`), nicht aus `manifest.json`: Im ZIP wird die Version in `manifest.json` auf die des Tags gesetzt, die Datei im Repository bleibt unverändert. Weicht sie vom Tag ab, warnt der Lauf, scheitert aber nicht. Früher brach der Workflow in diesem Fall ab, deshalb blieb das Release 1.1.1 ohne ZIP: Sein Tag zeigt auf einen Stand, in dem `manifest.json` noch 1.1.0 nannte. Trotzdem sollte die Version vor dem Taggen in `manifest.json` und `package.json` stehen, damit auch der Quellcode des Releases stimmt.
+**Empfohlen: Über *Actions → Release → Run workflow* (funktioniert immer, auch mit unveränderlichen Releases)**
 
-**Direkt in der Oberfläche veröffentlichen**
+1. Auf GitHub unter *Actions → Release → Run workflow* die neue Version als Tag eintragen (z. B. `1.2.3` oder `v1.2.3`) und starten.
+2. Der Workflow setzt die Version in `manifest.json`, `package.json` und `package-lock.json`, führt Tests aus, baut das ZIP, committet die Änderung auf `main`, erstellt den Tag auf diesem Commit und legt einen **Release-Entwurf** mit ZIP, Prüfsummen und automatisch erzeugten Release-Notes an.
+3. Auf GitHub unter *Releases* den Entwurf prüfen und **„Publish release“** klicken.
 
-1. Version in `manifest.json` **und** `package.json` erhöhen (beide identisch), `npm test`, committen, pushen.
-2. Auf GitHub: *Releases → Draft a new release*, einen neuen Tag eintragen (z. B. `1.2.0`, mit oder ohne `v`) und **„Publish release“** klicken.
-3. Der Workflow läuft (Reiter *Actions*, etwa eine halbe Minute) und hängt ZIP und Prüfsumme nachträglich an das Release.
+**Direkt in der Oberfläche oder per Tag-Push veröffentlichen**
 
-Das klappt nur, solange Releases nicht unveränderlich („immutable“) sind. Sonst bricht der Lauf mit einer Erklärung ab, und für dieses Release hilft nur eine neue Version, diesmal über den folgenden Weg.
-
-**Über einen Entwurf (funktioniert immer)**
-
-1. Version erhöhen, committen, pushen (wie oben).
-2. Tag setzen und pushen:
-
+1. Auf GitHub: *Releases → Draft a new release*, einen neuen Tag eintragen (z. B. `1.2.3`, mit oder ohne `v`) und **„Publish release“** klicken — oder per Git:
    ```bash
-   git tag 1.2.0        # oder v1.2.0
-   git push origin 1.2.0
+   git tag 1.2.3        # oder v1.2.3
+   git push origin 1.2.3
    ```
+2. Zeigt der Tag auf die Spitze von `main`, aktualisiert der Workflow `manifest.json`, `package.json` und `package-lock.json`, committet auf `main`, verschiebt den Tag auf diesen Commit (sodass auch die Quellcode-Archive und `manifest.json` auf `main` zum Tag passen) und hängt ZIP + Prüfsumme an das Release (bei `git push` als Entwurf).
 
-3. Der Workflow legt einen **Entwurf** mit dem ZIP, der Prüfsummen-Datei und automatisch erzeugten Release-Notes an. Der Link steht in der Zusammenfassung des Workflow-Laufs.
-4. Auf GitHub unter *Releases* den Entwurf prüfen und **„Publish release“** klicken.
+Lässt sich bei aktivierten unveränderlichen Releases ein schon bestehender Tag nicht verschieben oder das veröffentlichte Release nicht ergänzen, erscheint eine Warnung bzw. Erklärung; nutze dafür künftig *Actions → Release → Run workflow*.
 
-Dieser Weg funktioniert auch bei unveränderlichen Releases: Dann lassen sich nach dem Veröffentlichen keine Dateien mehr anhängen, das ZIP muss also schon am Entwurf hängen.
+**Ein vorhandenes älteres Release nachträglich ergänzen:** *Actions → Release → Run workflow*, den vorhandenen Tag eintragen (z. B. `1.1.1`). Zeigt der Tag nicht auf `main`, bleiben `manifest.json` & Co. auf `main` unverändert; **gebaut wird der Stand des gewählten Branches**, nur das ZIP erhält die Tag-Version. Das Protokoll warnt, wenn Branch und Tag abweichen. „Dateien ersetzen“ tauscht bereits angehängte Dateien eines veröffentlichten Releases aus.
 
-Legst du in der Oberfläche ein Release mit neuem Tag an, kann der Workflow zweimal starten (für den neuen Tag und für die Veröffentlichung). Die beiden Läufe warten aufeinander, und der zweite sieht, dass das ZIP schon hängt, und tut nichts.
-
-**Ein vorhandenes Release nachträglich ergänzen:** *Actions → Release → Run workflow*, den Tag eintragen (z. B. `1.1.1`). Die Workflow-Datei kommt dabei vom Branch, den du bei „Use workflow from“ wählst (für ältere Tags `main`), und **gebaut wird der Stand dieses Branches, nicht der des Tags**. Das Protokoll warnt, wenn beide abweichen; die Version im ZIP ist immer die des Tags. Für alte Releases ist es deshalb meist besser, eine neue Version zu veröffentlichen. „Dateien ersetzen“ tauscht bereits angehängte Dateien eines veröffentlichten Releases aus.
-
-Hinweise: Der Tag muss die Form `X.Y.Z` oder `vX.Y.Z` haben, sonst bricht der Workflow ab, bevor etwas hochgeladen wird. Veröffentlichst du einen Entwurf, an dem das ZIP schon hängt, startet kein zweiter Lauf. Der Workflow braucht nur das Recht `contents: write` und nutzt ausschließlich offizielle `actions/*`-Actions.
+Hinweise: Der Tag muss die Form `X.Y.Z` oder `vX.Y.Z` haben, sonst bricht der Workflow ab, bevor etwas geändert oder hochgeladen wird. Veröffentlichst du einen Entwurf, an dem das ZIP schon hängt, startet kein zweiter Lauf. Der Workflow braucht nur das Recht `contents: write` und nutzt ausschließlich offizielle `actions/*`-Actions.
 
 Repository anlegen:
 
