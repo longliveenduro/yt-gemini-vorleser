@@ -336,15 +336,21 @@ test('Workflow: minimale Rechte (nur contents: write) und ausschließlich offizi
   for (const u of uses) assert.match(u, /^actions\/[a-z-]+@v\d+$/, `nur offizielle, versionierte Actions: ${u}`);
 });
 
-test('Workflow: erst Tests und Build, dann Anhängen; mit Zeitlimit, Token und Tag', () => {
+test('Workflow: erst Versionsabgleich, Tests und Build, dann Commit/Tag pushen und Anhängen; mit Zeitlimit, Token und Tag', () => {
   const idx = (needle) => workflow.indexOf(needle);
+  assert.ok(idx('fetch-depth: 0') > 0);
+  assert.ok(idx('fetch-tags: true') > 0);
   assert.ok(idx('npm ci') > 0);
-  assert.ok(idx('npm ci') < idx('npm test'));
+  assert.ok(idx('npm ci') < idx('node scripts/sync-version.js --prepare'));
+  assert.ok(idx('node scripts/sync-version.js --prepare') < idx('npm test'));
   assert.ok(idx('npm test') < idx('npm run build'));
-  assert.ok(idx('npm run build') < idx('node scripts/release.js'));
+  assert.ok(idx('npm run build') < idx('node scripts/sync-version.js --publish'));
+  assert.ok(idx('node scripts/sync-version.js --publish') < idx('node scripts/release.js'));
   // das ZIP bekommt die Version aus dem Tag (ein vorangestelltes „v“ fällt weg), nicht die aus manifest.json
+  assert.match(workflow, /name: Version auf Tag-Stand aktualisieren\s*\n\s*env:\s*\n\s*RELEASE_TAG: \$\{\{ inputs\.tag \|\| github\.ref_name \}\}\s*\n\s*GITHUB_EVENT_NAME: \$\{\{ github\.event_name \}\}\s*\n\s*DEFAULT_BRANCH: \$\{\{ github\.event\.repository\.default_branch \}\}/);
   assert.match(workflow, /name: ZIP bauen\s*\n\s*env:\s*\n\s*RELEASE_TAG: \$\{\{ inputs\.tag \|\| github\.ref_name \}\}/);
   assert.match(workflow, /run: BUILD_VERSION="\$\{RELEASE_TAG#v\}" npm run build\n/);
+  assert.match(workflow, /name: Versions-Commit und Tag pushen\s*\n\s*env:\s*\n\s*RELEASE_TAG: \$\{\{ inputs\.tag \|\| github\.ref_name \}\}\s*\n\s*DEFAULT_BRANCH: \$\{\{ github\.event\.repository\.default_branch \}\}/);
   assert.match(workflow, /timeout-minutes: \d+/);
   assert.match(workflow, /GITHUB_TOKEN: \$\{\{ github\.token \}\}/);
   assert.match(workflow, /RELEASE_TAG: \$\{\{ inputs\.tag \|\| github\.ref_name \}\}/);
