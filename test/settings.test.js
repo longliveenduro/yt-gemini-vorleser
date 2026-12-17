@@ -206,27 +206,30 @@ test('buildSummaryPrompt: Vorlese-Regeln – Abkürzungen buchstabieren, alles �
   assert.match(de, /Übersetze alles ins Deutsche, was eine gängige deutsche Entsprechung hat \(Maschinen, menschliche Experten, Kombinationen, K-I statt AI\)/);
   // … während Harness, Prompt & Co. (Wunsch aus Version 1.2.0) weiterhin im Original bleiben
   assert.match(de, /Ausnahme: eingebürgerte englische Fachbegriffe der Softwareentwicklung und künstlichen Intelligenz bleiben im Original/);
-  assert.match(de, /\(Harness, Prompt, Pull Request, Agent, Token; nie „Programmgerüst“ oder „Eingabeaufforderung“\)/);
+  assert.match(de, /\(Harness, Prompt, Pull Request, Token; nie „Programmgerüst“ oder „Eingabeaufforderung“\)/);
+  assert.doesNotMatch(de, /\(Harness, Prompt, Pull Request, Agent, Token/, 'Agent wird deutsch ausgesprochen und gebeugt');
   assert.ok(
     de.indexOf('Übersetze alles ins Deutsche') < de.indexOf('Ausnahme:') && de.indexOf('Ausnahme:') < de.indexOf('Kennzeichne'),
     'Reihenfolge: erst übersetzen, dann die Ausnahme, erst danach markieren',
   );
   assert.doesNotMatch(de, /\n/, 'alles in einer Zeile (das Ask-Panel zeigt die Frage als einen Block, die Echo-Erkennung arbeitet zeilenweise)');
-  assert.ok(de.length < 1000, `Prompt bleibt handlich (${de.length} Zeichen)`);
+  assert.ok(de.length < 1400, `Prompt bleibt handlich (${de.length} Zeichen)`);
 
   const en = S.buildSummaryPrompt(S.normalizeSettings({ languageCode: 'fr-FR' }), { durationSec: 600 });
   assert.match(en, /\(A-I, E-U, U-S-A, G-P-U\)/);
   assert.match(en, /Translate everything that has a common equivalent in the answer language, including ordinary words and technical terms/);
-  assert.match(en, /Exception: established English terms from software development and artificial intelligence stay in the original \(harness, prompt, pull request, agent, token\)/);
+  assert.match(en, /Exception: established English terms from software development and artificial intelligence stay in the original \(harness, prompt, pull request, token\)/);
   assert.doesNotMatch(en, /Abkürzungen/);
-  assert.ok(en.length < 1000, `Prompt bleibt handlich (${en.length} Zeichen)`);
+  assert.doesNotMatch(en, /\n/);
+  assert.ok(en.length < 1400, `Prompt bleibt handlich (${en.length} Zeichen)`);
 });
 
-test('buildSummaryPrompt: Vorlese-Regeln – markiert wird nur, was nicht deutsch klingt: Herkunftssprache, eine Markierung je Begriff, deutsche Namen nie', () => {
+test('buildSummaryPrompt: Vorlese-Regeln – markiert wird nur, was nicht deutsch klingt: Herkunftssprache, eine Markierung je Begriff, keine Wortteile oder deutschen Namen', () => {
   const de = S.buildSummaryPrompt(S.normalizeSettings({}), { durationSec: 600 });
   // Issue #2: „{en|Riemann}“ ist falsch, Riemann war deutschsprachig
   assert.match(de, /Kennzeichne nur Wörter und Namen, die nicht deutsch ausgesprochen werden, mit dem Sprachcode ihrer Herkunft/);
-  assert.match(de, /Namen deutschsprachiger Personen \(Riemann, Gauß\) bleiben ohne Markierung/);
+  assert.match(de, /Markiere niemals Teile innerhalb eines Wortes oder deutsch ausgesprochene und gebeugte Wörter \(schreibe K-I-Agenten, nie K-I-\{en\|Agent\}en\)/);
+  assert.match(de, /keine Namen deutschsprachiger Personen \(Riemann, Gauß\)/);
   // „{en|human} {en|experts}“ → ein Ausdruck, eine Markierung
   assert.match(de, /eine Markierung je Begriff oder Name, nicht je Wort: \{en\|Harness\}, \{en\|Pull Request\}, \{it\|Di Gianantonio\}/);
 
@@ -234,14 +237,33 @@ test('buildSummaryPrompt: Vorlese-Regeln – markiert wird nur, was nicht deutsc
   assert.match(en, /Mark only words and names that are not pronounced in the answer language/);
   assert.match(en, /language code of their origin/);
   assert.match(en, /one marker per term or name rather than per word: \{en\|harness\}, \{en\|pull request\}, \{it\|Di Gianantonio\}/);
-  assert.match(en, /Names that belong to the answer language are not marked\./);
+  assert.match(en, /Never put a marker inside a word or around words pronounced or inflected in the answer language, and never mark names that belong to the answer language\./);
+});
+
+test('buildSummaryPrompt: Fachvideos – Fachbegriffe beibehalten und seltenes inline erklären, Nischen-Eindeutschungen vermeiden (auch ohne Vorlese-Regeln)', () => {
+  for (const speechRules of [true, false]) {
+    const de = S.buildSummaryPrompt(S.normalizeSettings({ speechRules }), { durationSec: 600 });
+    assert.match(de, /Behalte echte Fachbegriffe \(wie „diophantische Gleichung“\) bei/);
+    assert.match(de, /erkläre seltene Fachbegriffe aber beim ersten Vorkommen kurz im Satz/);
+    assert.match(de, /nutze übliche Wörter statt unnötiger Nischen-Eindeutschungen \(vermutete statt konjektierte\)/);
+
+    const en = S.buildSummaryPrompt(S.normalizeSettings({ languageCode: 'en-US', speechRules }), { durationSec: 600 });
+    assert.match(en, /Keep genuine technical terms, but briefly explain rare or specialized ones inline on first mention/);
+    assert.match(en, /prefer plain words over obscure jargon or awkward loanwords/);
+  }
 });
 
 test('buildSummaryPrompt: ohne Vorlese-Regeln steht nur die Aufforderung im Prompt', () => {
   const off = S.buildSummaryPrompt(S.normalizeSettings({ speechRules: false }), { durationSec: 1800 });
-  assert.equal(off, 'Fasse dieses Video auf Deutsch zusammen, in etwa 500 Wörtern. Antworte als zusammenhängender Fließtext ohne Aufzählungen, Überschriften und Zeitangaben.');
+  assert.equal(
+    off,
+    'Fasse dieses Video auf Deutsch zusammen, in etwa 500 Wörtern. Antworte als zusammenhängender Fließtext ohne Aufzählungen, Überschriften und Zeitangaben. Behalte echte Fachbegriffe (wie „diophantische Gleichung“) bei, erkläre seltene Fachbegriffe aber beim ersten Vorkommen kurz im Satz; nutze übliche Wörter statt unnötiger Nischen-Eindeutschungen (vermutete statt konjektierte).',
+  );
   const en = S.buildSummaryPrompt(S.normalizeSettings({ languageCode: 'en-US', speechRules: false }), { durationSec: 1800 });
-  assert.equal(en, 'Summarize this video in about 500 words. Respond in English as continuous prose, without bullet points, headings or timestamps.');
+  assert.equal(
+    en,
+    'Summarize this video in about 500 words. Respond in English as continuous prose, without bullet points, headings or timestamps. Keep genuine technical terms, but briefly explain rare or specialized ones inline on first mention; prefer plain words over obscure jargon or awkward loanwords.',
+  );
 });
 
 test('buildSummaryPrompt: eigener Prompt – {wörter} und {regeln} werden ersetzt, ohne Platzhalter nichts angehängt', () => {

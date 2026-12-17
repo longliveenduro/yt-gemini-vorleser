@@ -46,6 +46,8 @@
   const MARKER = /\{\s*([A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})?)\s*[|:]\s*([^{}|\n]{1,80}?)\s*\}/g;
   // Reste einer zerschnittenen Markierung: „{en|“ ohne Wort davor/dahinter und einzelne Klammern.
   const STRAY_OPEN = /\{\s*[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})?\s*[|:]\s*/g;
+  const ENDS_WITH_LETTER = /\p{L}$/u;
+  const STARTS_WITH_LETTER = /^\p{L}/u;
 
   // Buchstabiert geschrieben (K-I, U-S-A: jeder Teil ein einzelner Großbuchstabe) oder 2 bis 4 Großbuchstaben.
   const CAPITALS = 'A-ZÄÖÜ';
@@ -104,7 +106,10 @@
     let last = 0;
     for (const m of text.matchAll(MARKER)) {
       pushText(text.slice(last, m.index));
-      segments.push({ type: 'lang', lang: m[1], value: m[2] }); // Leerraum am Rand schluckt das Muster selbst
+      const inlineInWord =
+        ENDS_WITH_LETTER.test(text.slice(0, m.index)) || STARTS_WITH_LETTER.test(text.slice(m.index + m[0].length));
+      // Markierung mitten im Wort (z. B. K-I-{en|Agent}en) verwerfen: Klammern entfernen, aber keinen Sprachwechsel auslösen.
+      segments.push(inlineInWord ? { type: 'text', value: m[2] } : { type: 'lang', lang: m[1], value: m[2] }); // Leerraum am Rand schluckt das Muster selbst
       last = m.index + m[0].length;
     }
     pushText(text.slice(last));

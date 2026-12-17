@@ -74,10 +74,11 @@
                 Deutsche, was eine gängige deutsche Entsprechung hat, und lässt nur eingebürgerte englische Fachbegriffe
                 aus der Softwareentwicklung im Original (Harness bleibt Harness). Wörter und Namen, die nicht deutsch
                 ausgesprochen werden, kennzeichnet es mit ihrer Sprache, z. B. <code>{en|Harness}</code> oder
-                <code>{it|Di Gianantonio}</code>; deutsche Namen wie Riemann bleiben ohne Markierung. Die
-                Erweiterung liest die markierten Wörter dann in der jeweiligen Sprache vor. Das klappt mit Stimmen vom Typ
-                Standard, WaveNet und Neural2; bei Studio und Chirp 3 HD werden nur Abkürzungen buchstabiert. Die
-                Markierungen sind auch im Ask-Panel zu sehen.
+                <code>{it|Di Gianantonio}</code>; deutsch ausgesprochene oder gebeugte Wörter (wie K-I-Agenten),
+                Wortteile und deutsche Namen wie Riemann bleiben ohne Markierung. Die Erweiterung liest die markierten
+                Wörter dann in der jeweiligen Sprache vor. Das klappt mit Stimmen vom Typ Standard, WaveNet und Neural2;
+                bei Studio und Chirp 3 HD werden nur Abkürzungen buchstabiert. Die Markierungen sind auch im Ask-Panel
+                zu sehen.
               </p>
             </div>
           </div>
@@ -86,8 +87,9 @@
             <label for="customPrompt">Eigener Prompt (optional)</label>
             <textarea id="customPrompt" rows="3" spellcheck="false"></textarea>
             <p class="hint">
-              Leer: Die Erweiterung verwendet einen Standard-Prompt in der gewählten Sprache. Ein eigener Prompt ersetzt
-              ihn vollständig. Platzhalter: <code>{sprache}</code> (z. B. „Deutsch“), <code>{language}</code> (z. B.
+              Leer: Die Erweiterung verwendet einen Standard-Prompt in der gewählten Sprache (dieser erklärt seltene
+              Fachbegriffe beim ersten Vorkommen kurz im Satz und meidet Nischen-Eindeutschungen). Ein eigener Prompt
+              ersetzt ihn vollständig. Platzhalter: <code>{sprache}</code> (z. B. „Deutsch“), <code>{language}</code> (z. B.
               „German“), <code>{wörter}</code> (die aus der Videolänge berechnete Wortzahl) und <code>{regeln}</code>
               (die Vorlese-Regeln von oben), etwa „Fasse das Video auf {sprache} in {wörter} Wörtern zusammen, ohne
               Aufzählungen. {regeln}“.

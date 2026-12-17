@@ -157,27 +157,30 @@
   // Zeile: Der Prompt erscheint als Frage im Ask-Panel, und die Erkennung des Echos arbeitet zeilenweise.
   // Wichtig ist die Rangfolge: Zuerst wird übersetzt, im Original bleiben nur eingebürgerte Fachbegriffe, und nur
   // was danach noch nicht deutsch ausgesprochen wird, bekommt eine Markierung. Ohne diese Reihenfolge ließ Gemini
-  // Alltagswörter („machines“, „human experts“) englisch stehen und markierte sogar deutsche Namen („Riemann“) und
-  // jedes Wort eines Ausdrucks einzeln.
+  // Alltagswörter („machines“, „human experts“) englisch stehen und markierte sogar deutsche Namen („Riemann“),
+  // jedes Wort eines Ausdrucks einzeln und Wortteile wie „K-I-{en|Agent}en“.
   const SPEECH_RULES_DE =
     'Der Text wird vorgelesen. Schreibe buchstabierte Abkürzungen mit Bindestrichen (K-I, E-U, U-S-A, G-P-U), ' +
     'als Wort gesprochene normal (NASA, NATO). Übersetze alles ins Deutsche, was eine gängige deutsche ' +
     'Entsprechung hat (Maschinen, menschliche Experten, Kombinationen, K-I statt AI). Ausnahme: eingebürgerte ' +
     'englische Fachbegriffe der Softwareentwicklung und künstlichen Intelligenz bleiben im Original (Harness, ' +
-    'Prompt, Pull Request, Agent, Token; nie „Programmgerüst“ oder „Eingabeaufforderung“). Kennzeichne nur Wörter ' +
+    'Prompt, Pull Request, Token; nie „Programmgerüst“ oder „Eingabeaufforderung“). Kennzeichne nur Wörter ' +
     'und Namen, die nicht deutsch ausgesprochen werden, mit dem Sprachcode ihrer Herkunft in geschweiften ' +
     'Klammern, eine Markierung je Begriff oder Name, nicht je Wort: {en|Harness}, {en|Pull Request}, ' +
-    '{it|Di Gianantonio}. Namen deutschsprachiger Personen (Riemann, Gauß) bleiben ohne Markierung.';
+    '{it|Di Gianantonio}. Markiere niemals Teile innerhalb eines Wortes oder deutsch ausgesprochene und ' +
+    'gebeugte Wörter (schreibe K-I-Agenten, nie K-I-{en|Agent}en) und keine Namen deutschsprachiger Personen ' +
+    '(Riemann, Gauß).';
 
   const SPEECH_RULES_EN =
     'The text will be read aloud. Write abbreviations that are spelled out with hyphens between the letters ' +
     '(A-I, E-U, U-S-A, G-P-U) and abbreviations pronounced as words normally (NASA, NATO). Translate everything ' +
     'that has a common equivalent in the answer language, including ordinary words and technical terms. ' +
     'Exception: established English terms from software development and artificial intelligence stay in the ' +
-    'original (harness, prompt, pull request, agent, token). Mark only words and names that are not pronounced in ' +
+    'original (harness, prompt, pull request, token). Mark only words and names that are not pronounced in ' +
     'the answer language by putting the language code of their origin in curly braces, one marker per term or ' +
-    'name rather than per word: {en|harness}, {en|pull request}, {it|Di Gianantonio}. Names that belong to the ' +
-    'answer language are not marked.';
+    'name rather than per word: {en|harness}, {en|pull request}, {it|Di Gianantonio}. Never put a marker inside ' +
+    'a word or around words pronounced or inflected in the answer language, and never mark names that belong to ' +
+    'the answer language.';
 
   /**
    * Die Frage an Gemini. Ein eigener Prompt hat Vorrang; darin werden ersetzt: {sprache} (z. B. „Deutsch“),
@@ -200,8 +203,8 @@
         .trim();
     }
     const base = german
-      ? `Fasse dieses Video auf Deutsch zusammen, in etwa ${words} Wörtern. Antworte als zusammenhängender Fließtext ohne Aufzählungen, Überschriften und Zeitangaben.`
-      : `Summarize this video in about ${words} words. Respond in ${info.english} as continuous prose, without bullet points, headings or timestamps.`;
+      ? `Fasse dieses Video auf Deutsch zusammen, in etwa ${words} Wörtern. Antworte als zusammenhängender Fließtext ohne Aufzählungen, Überschriften und Zeitangaben. Behalte echte Fachbegriffe (wie „diophantische Gleichung“) bei, erkläre seltene Fachbegriffe aber beim ersten Vorkommen kurz im Satz; nutze übliche Wörter statt unnötiger Nischen-Eindeutschungen (vermutete statt konjektierte).`
+      : `Summarize this video in about ${words} words. Respond in ${info.english} as continuous prose, without bullet points, headings or timestamps. Keep genuine technical terms, but briefly explain rare or specialized ones inline on first mention; prefer plain words over obscure jargon or awkward loanwords.`;
     return rules ? `${base} ${rules}` : base;
   }
 
