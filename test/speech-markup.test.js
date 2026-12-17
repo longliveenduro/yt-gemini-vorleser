@@ -124,6 +124,25 @@ test('Sprachmarken: mehrere Wörter, Region im Code und tolerante Schreibweise',
   assert.equal(r.text, 'Pull Request, Lorry, Hasta la vista, obrigado.');
 });
 
+test('Sprachmarken mitten im Wort (z. B. K-I-{en|Agent}en) werden verworfen, Bindestrich-Komposita behalten <lang>', () => {
+  const sentence = markup.render('Die von K-I-{en|Agent}en erstellte Formel.', NEURAL);
+  assert.equal(sentence.ssml, `<speak>Die von ${say('KI')}-Agenten erstellte Formel.</speak>`);
+  assert.equal(sentence.text, 'Die von K-I-Agenten erstellte Formel.');
+
+  for (const [input, plain] of [
+    ['Die {en|Agent}en.', 'Die Agenten.'],
+    ['Mehrere {en|Prompt}s.', 'Mehrere Prompts.'],
+    ['Ein Vor{en|Prompt}.', 'Ein VorPrompt.'],
+  ]) {
+    const r = markup.render(input, NEURAL);
+    assert.equal(r.ssml, null, input);
+    assert.equal(r.text, plain, input);
+  }
+
+  assert.equal(markup.render('das {en|Lean}-System', NEURAL).ssml, `<speak>das ${lang('en-US', 'Lean')}-System</speak>`);
+  assert.equal(markup.render('K-I-{en|Harness}', NEURAL).ssml, `<speak>${say('KI')}-${lang('en-US', 'Harness')}</speak>`);
+});
+
 test('Sprachmarken: Studio und Chirp 3 HD können kein <lang> – das Wort bleibt ohne Markierung stehen', () => {
   for (const voice of [STUDIO, CHIRP3]) {
     const onlyMarker = markup.render('Das {en|Harness} und {it|Di Gianantonio}.', voice);
